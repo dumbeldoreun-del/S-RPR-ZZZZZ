@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sürpriz</title>
+  <style>
+    :root{
+      --bg:#0b0f1a;
+      --glass: rgba(255,255,255,0.08);
+      --stroke: rgba(255,255,255,0.14);
+      --muted: rgba(255,255,255,0.78);
+      --radius: 18px;
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+      font-family: system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+      background:
+        radial-gradient(1200px 800px at 20% 10%, #ffe6ee 0%, transparent 60%),
+        radial-gradient(900px 700px at 80% 30%, #e6f1ff 0%, transparent 55%),
+        var(--bg);
+      color:#fff;
+      padding:24px;
+      overflow-x:hidden;
+    }
+    .card{
+      width:min(900px,100%);
+      background: var(--glass);
+      border: 1px solid var(--stroke);
+      border-radius: var(--radius);
+      padding:26px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.35);
+      backdrop-filter: blur(10px);
+    }
+    h1{ margin:0 0 8px; font-size:26px; letter-spacing:0.2px; }
+    p{ margin:10px 0; line-height:1.65; color: var(--muted); }
+
+    .box{
+      background: rgba(0,0,0,0.25);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 14px;
+      padding:14px;
+    }
+    .label{ font-size:12px; text-transform:uppercase; letter-spacing:1.2px; opacity:.75; }
+    .value{ font-size:16px; margin-top:8px; color: rgba(255,255,255,0.92); }
+
+    .pinrow{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+    input{
+      width: min(360px, 100%);
+      padding:12px 12px;
+      border-radius: 14px;
+      border:1px solid rgba(255,255,255,0.16);
+      background: rgba(0,0,0,0.20);
+      color:#fff;
+      outline:none;
+      font-size:16px;
+      letter-spacing: 2px;
+    }
+    button{
+      cursor:pointer;
+      border:none;
+      padding:12px 14px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.14);
+      color:#fff;
+      font-weight:800;
+      transition: transform .12s ease, background .12s ease;
+      white-space:nowrap;
+    }
+    button:hover{ transform: translateY(-1px); background: rgba(255,255,255,0.20); }
+    button:active{ transform: translateY(0px) scale(0.99); }
+
+    .error{
+      display:none;
+      margin-top:10px;
+      color: rgba(255,210,220,0.95);
+      font-weight:700;
+    }
+    .hint{
+      display:none;
+      margin-top:10px;
+      padding:12px;
+      border-radius: 14px;
+      border:1px dashed rgba(255,255,255,0.22);
+      background: rgba(0,0,0,0.18);
+      color: rgba(255,255,255,0.92);
+    }
+
+    .hidden{ display:none !important; }
+
+    .actions{ display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; align-items:center; }
+
+    /* Falling daisies */
+    .fallLayer{
+      position: fixed;
+      inset: 0;
+      pointer-events:none;
+      overflow:hidden;
+      z-index: 20;
+    }
+    .daisy{
+      position:absolute;
+      width: 22px;
+      height: 22px;
+      opacity: 0.98;
+      animation: fall linear forwards;
+      filter: drop-shadow(0 8px 14px rgba(0,0,0,0.35));
+      user-select:none;
+    }
+    .daisy::before{
+      content:"🌼";
+      font-size: 22px;
+      position:absolute;
+      left:0; top:0;
+    }
+    @keyframes fall{
+      0%{ transform: translateY(-40px) rotate(0deg); opacity: 0; }
+      10%{ opacity: 0.98; }
+      100%{ transform: translateY(calc(100vh + 80px)) rotate(240deg); opacity: 0.0; }
+    }
+
+    /* Short sentence reveal */
+    .line{
+      display:none;
+      margin-top:14px;
+      padding:12px 14px;
+      border-radius: 14px;
+      border:1px solid rgba(255,255,255,0.14);
+      background: rgba(0,0,0,0.18);
+      color: rgba(255,255,255,0.95);
+      font-weight:800;
+      letter-spacing:0.2px;
+    }
+
+    /* PDF area */
+    .pdfWrap{
+      display:none;
+      margin-top:14px;
+      border-radius: 14px;
+      overflow:hidden;
+      border:1px solid rgba(255,255,255,0.12);
+      background: rgba(0,0,0,0.18);
+    }
+    .pdfWrap iframe{
+      width:100%;
+      height: 520px;
+      border:0;
+      background: transparent;
+    }
+
+    footer{ margin-top:14px; font-size:12px; opacity:.65; }
+  </style>
+</head>
+<body>
+  <div class="fallLayer" id="fallLayer"></div>
+
+  <!-- LOGIN -->
+  <main class="card" id="loginCard">
+    <h1>Giriş</h1>
+    <p>Bu sayfa sadece ikimizin. Devam etmek için şifreyi gir.</p>
+
+    <div class="box">
+      <div class="label">Şifre</div>
+      <div class="pinrow">
+        <input id="pin" inputmode="numeric" autocomplete="one-time-code" placeholder="••••••" />
+        <button id="btnEnter">GİR</button>
+      </div>
+      <div class="error" id="err">Yanlış şifre.</div>
+      <div class="hint" id="hintBox">
+        <div class="label">İpucu</div>
+        <div class="value">İpucu: sevgili olma tarihimiz</div>
+      </div>
+    </div>
+
+    <footer>Not: Şifre yanlışsa ipucu otomatik görünür.</footer>
+  </main>
+
+  <!-- CONTENT -->
+  <main class="card hidden" id="contentCard">
+    <h1>Sana</h1>
+    <p>Hazır mısın?</p>
+
+    <div class="actions">
+      <button id="btnSurprise">Aç bakalım sürprizini</button>
+      <button id="btnReopen" class="hidden">PDF’i tekrar aç</button>
+    </div>
+
+    <div class="line" id="shortLine">Çiçek gecikebilir… ama sevgim hiç gecikmez.</div>
+
+    <div class="pdfWrap" id="pdfWrap">
+      <iframe id="pdfFrame" title="Papatya PDF"></iframe>
+    </div>
+
+    <div class="box hidden" id="afterTextBox" style="margin-top:12px;">
+      <div class="label">Not</div>
+      <div class="value" id="afterText">
+        Uzun zamandır çiçek alamadım, her şeyim.<br/>
+        O yüzden sana böyle bir sürpriz hazırlamak istedim.
+      </div>
+      <div class="value" style="margin-top:10px; opacity:.9;">
+        Bu sürpriz hazırlandı: <strong>07.07.2025</strong>
+      </div>
+    </div>
+
+    <footer>İstersen metinleri en üstteki “AYARLAR” bölümünden kolayca değiştirirsin.</footer>
+  </main>
+
+  <script>
+    // -----------------------------
+    // AYARLAR
+    // -----------------------------
+    const PASSWORD = "070725";
+    const HINT_TEXT = "İpucu: sevgili olma tarihimiz";
+
+    const SHORT_SENTENCE = "Çiçek gecikebilir… ama sevgim hiç gecikmez.";
+    const AFTER_TEXT_HTML = "Uzun zamandır çiçek alamadım, her şeyim.<br/>O yüzden sana böyle bir sürpriz hazırlamak istedim.";
+    const MADE_DATE_TEXT = "07.07.2025";
+
+    const PDF_TITLE = "Sana";
+    const PDF_SMALL_DETAIL_1 = "🌼 + 🌼 = biz";
+    const PDF_SMALL_DETAIL_2 = "C & N";
+
+    // -----------------------------
+    // LOGIN LOGIC
+    // -----------------------------
+    const loginCard = document.getElementById("loginCard");
+    const contentCard = document.getElementById("contentCard");
+    const pinEl = document.getElementById("pin");
+    const errEl = document.getElementById("err");
+    const hintBoxEl = document.getElementById("hintBox");
+
+    hintBoxEl.querySelector(".value").textContent = HINT_TEXT;
+
+    function tryLogin(){
+      const v = (pinEl.value || "").trim();
+      if (v === PASSWORD){
+        loginCard.classList.add("hidden");
+        contentCard.classList.remove("hidden");
+        pinEl.value = "";
+        errEl.style.display = "none";
+        hintBoxEl.style.display = "none";
+        return;
+      }
+      errEl.style.display = "block";
+      hintBoxEl.style.display = "block";
+    }
+
+    document.getElementById("btnEnter").addEventListener("click", tryLogin);
+    pinEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") tryLogin();
+    });
+
+    // -----------------------------
+    // FALLING DAISIES (ANIMATION)
+    // -----------------------------
+    const fallLayer = document.getElementById("fallLayer");
+
+    function spawnFallingDaisies(durationMs = 2400, density = 36){
+      const start = performance.now();
+
+      function tick(now){
+        const elapsed = now - start;
+        const t = Math.min(1, elapsed / durationMs);
+
+        // Spawn rate: more at the beginning, then taper
+        const perFrame = Math.ceil((1 - t) * 3);
+        for (let i=0; i<perFrame; i++){
+          const d = document.createElement("div");
+          d.className = "daisy";
+          const x = Math.random() * window.innerWidth;
+          const delay = Math.random() * 0.15; // seconds
+          const fallTime = 1.6 + Math.random() * 1.4; // seconds
+          const size = 18 + Math.random() * 14;
+
+          d.style.left = x + "px";
+          d.style.animationDuration = fallTime + "s";
+          d.style.animationDelay = delay + "s";
+          d.style.width = size + "px";
+          d.style.height = size + "px";
+          d.style.opacity = "0.98";
+          d.style.transform = `translateY(-40px) rotate(${Math.random()*40}deg)`;
+
+          // scale emoji by size
+          d.style.fontSize = size + "px";
+          d.style.setProperty("--size", size + "px");
+
+          // Adjust emoji size
+          d.style.setProperty("font-size", size + "px");
+          d.style.setProperty("line-height", size + "px");
+
+          // Actually set pseudo size by style on element itself
+          d.style.setProperty("font-size", size + "px");
+          d.style.setProperty("line-height", size + "px");
+          d.style.setProperty("height", size + "px");
+          d.style.setProperty("width", size + "px");
+
+          // Override emoji size by putting the emoji in text node too (more consistent)
+          d.textContent = "🌼";
+          d.style.display = "flex";
+          d.style.alignItems = "center";
+          d.style.justifyContent = "center";
+
+          fallLayer.appendChild(d);
+          setTimeout(() => d.remove(), (fallTime + delay + 0.2) * 1000);
+        }
+
+        if (elapsed < durationMs) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    // -----------------------------
+    // PDF GENERATION (NO EXTERNAL LIBS)
+    // -----------------------------
+    function pdfEscapeText(s){
+      // Escape backslashes and parentheses for PDF text strings
+      return String(s).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+    }
+
+    function circlePath(x, y, r){
+      // Draw a circle with 4 cubic Beziers.
+      // kappa approximation
+      const k = 0.5522847498307936;
+      const c = r * k;
+      const x0 = x - r, x1 = x - r, x2 = x - c, x3 = x;
+      const x4 = x + c, x5 = x + r, x6 = x + r, x7 = x;
+
+      const y0 = y, y1 = y + c, y2 = y + r, y3 = y + r;
+      const y4 = y + r, y5 = y + c, y6 = y, y7 = y - c;
+      const y8 = y - r, y9 = y - r, y10 = y - c, y11 = y;
+
+      // Move then curves around
+      return [
+        `${(x + r).toFixed(2)} ${y.toFixed(2)} m`,
+        `${(x + r).toFixed(2)} ${(y + c).toFixed(2)} ${(x + c).toFixed(2)} ${(y + r).toFixed(2)} ${x.toFixed(2)} ${(y + r).toFixed(2)} c`,
+        `${(x - c).toFixed(2)} ${(y + r).toFixed(2)} ${(x - r).toFixed(2)} ${(y + c).toFixed(2)} ${(x - r).toFixed(2)} ${y.toFixed(2)} c`,
+        `${(x - r).toFixed(2)} ${(y - c).toFixed(2)} ${(x - c).toFixed(2)} ${(y - r).toFixed(2)} ${x.toFixed(2)} ${(y - r).toFixed(2)} c`,
+        `${(x + c).toFixed(2)} ${(y - r).toFixed(2)} ${(x + r).toFixed(2)} ${(y - c).toFixed(2)} ${(x + r).toFixed(2)} ${y.toFixed(2)} c`,
+        `h`
+      ].join("\n");
+    }
+
+    function drawDaisy(x, y, scale){
+      // Daisy made of petals (small circles) + center circle + short stem
+      const petals = 10;
+      const petalR = 10 * scale;
+      const ringR  = 18 * scale;
+      const centerR = 7.5 * scale;
+
+      let out = [];
+
+      // Stem (simple rectangle)
+      out.push(`0.20 0.65 0.30 rg`); // green fill
+      const stemW = 3.2 * scale, stemH = 26 * scale;
+      out.push(`${(x - stemW/2).toFixed(2)} ${(y - ringR - stemH).toFixed(2)} ${stemW.toFixed(2)} ${stemH.toFixed(2)} re`);
+      out.push(`f`);
+
+      // Petals
+      out.push(`1 1 1 rg`); // white
+      for (let i=0; i<petals; i++){
+        const a = (Math.PI * 2 * i) / petals;
+        const px = x + Math.cos(a) * ringR;
+        const py = y + Math.sin(a) * ringR;
+        out.push(circlePath(px, py, petalR));
+        out.push("f");
+      }
+
+      // Center
+      out.push(`1 0.85 0 rg`); // yellow
+      out.push(circlePath(x, y, centerR));
+      out.push("f");
+
+      // Tiny outline on center
+      out.push(`0.82 0.60 0 RG`); // stroke
+      out.push(`0.8 w`);
+      out.push(circlePath(x, y, centerR));
+      out.push("S");
+
+      return out.join("\n");
+    }
+
+    function buildDaisyPDF(){
+      // Page: A4 portrait in points
+      const W = 595.28;
+      const H = 841.89;
+
+      // Content stream
+      const lines = [];
+      lines.push("q");
+      // Background (very light)
+      lines.push("0.99 0.985 0.99 rg");
+      lines.push(`0 0 ${W.toFixed(2)} ${H.toFixed(2)} re`);
+      lines.push("f");
+
+      // Title "Sana"
+      lines.push("0 0 0 rg");
+      lines.push("BT");
+      lines.push("/F1 36 Tf");
+      lines.push(`60 ${(H - 90).toFixed(2)} Td`);
+      lines.push(`(${pdfEscapeText(PDF_TITLE)}) Tj`);
+      lines.push("ET");
+
+      // Small details (top-right)
+      lines.push("0 0 0 rg");
+      lines.push("BT");
+      lines.push("/F1 12 Tf");
+      lines.push(`${(W - 170).toFixed(2)} ${(H - 70).toFixed(2)} Td`);
+      lines.push(`(${pdfEscapeText(PDF_SMALL_DETAIL_2)}) Tj`);
+      lines.push("ET");
+
+      lines.push("BT");
+      lines.push("/F1 12 Tf");
+      lines.push(`${(W - 200).toFixed(2)} ${(H - 90).toFixed(2)} Td`);
+      lines.push(`(${pdfEscapeText(PDF_SMALL_DETAIL_1)}) Tj`);
+      lines.push("ET");
+
+      // Bouquet: multiple daisies near bottom center
+      const bouquetCenterX = W / 2;
+      const bouquetBaseY = 230;
+
+      const positions = [
+        {dx:-120, dy:  0, s:0.85},
+        {dx: -70, dy: 35, s:0.95},
+        {dx: -20, dy: 10, s:1.05},
+        {dx:  30, dy: 40, s:0.95},
+        {dx:  85, dy: 15, s:1.00},
+        {dx: 130, dy: 45, s:0.88},
+        {dx: -95, dy: 85, s:0.78},
+        {dx: -40, dy: 95, s:0.82},
+        {dx:  20, dy: 90, s:0.80},
+        {dx:  75, dy: 95, s:0.76},
+      ];
+
+      for (const p of positions){
+        const x = bouquetCenterX + p.dx;
+        const y = bouquetBaseY + p.dy;
+        lines.push(drawDaisy(x, y, p.s));
+      }
+
+      // Soft shadow under bouquet
+      lines.push("0.0 0.0 0.0 rg");
+      lines.push("0.10 g");
+      lines.push("0.12 0.12 0.12 rg");
+      lines.push("0.12 0.12 0.12 rg");
+      lines.push("0.15 0.15 0.15 rg");
+      lines.push("0.90 0.90 0.90 rg"); // reset (light) – keep it subtle
+
+      // Bottom note (optional subtle)
+      lines.push("0 0 0 rg");
+      lines.push("BT");
+      lines.push("/F1 11 Tf");
+      lines.push(`60 90 Td`);
+      lines.push(`( ) Tj`);
+      lines.push("ET");
+
+      lines.push("Q");
+
+      const content = lines.join("\n");
+
+      // --- Minimal PDF object builder ---
+      const enc = new TextEncoder();
+
+      function obj(n, body){
+        return `${n} 0 obj\n${body}\nendobj\n`;
+      }
+
+      // Objects:
+      // 1: catalog
+      // 2: pages
+      // 3: page
+      // 4: font
+      // 5: contents
+      const objects = [];
+
+      objects[1] = obj(1, `<< /Type /Catalog /Pages 2 0 R >>`);
+      objects[2] = obj(2, `<< /Type /Pages /Kids [3 0 R] /Count 1 >>`);
+      objects[4] = obj(4, `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>`);
+
+      const contentBytes = enc.encode(content);
+      objects[5] = `5 0 obj\n<< /Length ${contentBytes.length} >>\nstream\n${content}\nendstream\nendobj\n`;
+
+      objects[3] = obj(3,
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W.toFixed(2)} ${H.toFixed(2)}]
+           /Resources << /Font << /F1 4 0 R >> >>
+           /Contents 5 0 R
+        >>`
+      );
+
+      // Build xref
+      let pdf = "%PDF-1.4\n";
+      const offsets = [];
+      offsets[0] = 0;
+
+      for (let i=1; i<=5; i++){
+        offsets[i] = pdf.length;
+        pdf += objects[i];
+      }
+
+      const xrefPos = pdf.length;
+      pdf += "xref\n";
+      pdf += "0 6\n";
+      pdf += "0000000000 65535 f \n";
+      for (let i=1; i<=5; i++){
+        const off = String(offsets[i]).padStart(10, "0");
+        pdf += `${off} 00000 n \n`;
+      }
+
+      pdf += "trailer\n";
+      pdf += "<< /Size 6 /Root 1 0 R >>\n";
+      pdf += "startxref\n";
+      pdf += `${xrefPos}\n`;
+      pdf += "%%EOF\n";
+
+      return new Uint8Array(enc.encode(pdf));
+    }
+
+    function openOrEmbedPDF(){
+      const bytes = buildDaisyPDF();
+      const blob = new Blob([bytes], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+
+      const pdfWrap = document.getElementById("pdfWrap");
+      const frame = document.getElementById("pdfFrame");
+      frame.src = url;
+      pdfWrap.style.display = "block";
+
+      // Also open in a new tab (some browsers embed better there)
+      window.open(url, "_blank", "noopener,noreferrer");
+
+      // Show after-text
+      const afterBox = document.getElementById("afterTextBox");
+      document.getElementById("afterText").innerHTML = AFTER_TEXT_HTML;
+      afterBox.classList.remove("hidden");
+
+      // Enable reopen button
+      const reopenBtn = document.getElementById("btnReopen");
+      reopenBtn.classList.remove("hidden");
+      reopenBtn.onclick = () => window.open(url, "_blank", "noopener,noreferrer");
+    }
+
+    // -----------------------------
+    // SURPRISE FLOW
+    // -----------------------------
+    const btnSurprise = document.getElementById("btnSurprise");
+    const shortLine = document.getElementById("shortLine");
+
+    shortLine.textContent = SHORT_SENTENCE;
+    document.querySelector("#afterTextBox strong").textContent = MADE_DATE_TEXT;
+
+    async function runSurprise(){
+      btnSurprise.disabled = true;
+
+      // 1) Falling daisies (2–3 sec)
+      spawnFallingDaisies(2400);
+      await new Promise(r => setTimeout(r, 2500));
+
+      // 2) Show short sentence
+      shortLine.style.display = "block";
+      await new Promise(r => setTimeout(r, 800));
+
+      // 3) Open / embed PDF
+      openOrEmbedPDF();
+    }
+
+    btnSurprise.addEventListener("click", runSurprise);
+  </script>
+</body>
+</html>
